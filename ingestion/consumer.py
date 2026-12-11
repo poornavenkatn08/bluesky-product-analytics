@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 import websockets
-from confluent_kafka import Producer
+from confluent_kafka import KafkaException, Producer
 
 JETSTREAM_URL = os.getenv(
     "JETSTREAM_URL",
@@ -96,6 +96,20 @@ async def run(stop: asyncio.Event) -> None:
         "compression.type": "zstd",
         "linger.ms": 50,
     })
+    # Fail fast with a clear message if Redpanda or the topic isn't there.
+    try:
+        topics = producer.list_topics(timeout=10).topics
+    except KafkaException as exc:
+        raise SystemExit(
+            f"Can't reach Redpanda at {KAFKA_BOOTSTRAP}. Is Docker Desktop open and does "
+            f"`docker compose ps` show redpanda as healthy? ({exc})"
+        )
+    if TOPIC not in topics:
+        raise SystemExit(
+            f"Topic '{TOPIC}' doesn't exist yet. Create it with:\n"
+            f"  docker exec redpanda rpk topic create {TOPIC} -p 3 -c retention.ms=259200000"
+        )
+
     stats = Stats()
 
     def on_delivery(err, _msg):

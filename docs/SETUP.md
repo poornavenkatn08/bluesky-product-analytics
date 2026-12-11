@@ -42,4 +42,45 @@ docker compose down -v     # remove containers AND all data (careful)
 | 9000 | ClickHouse native |
 | 3000 | Grafana |
 
+## Phase 1: stream reader
+
+One-time setup:
+
+```bash
+# Kafka topic: 3 partitions, keep 3 days of events
+docker exec redpanda rpk topic create bsky.events -p 3 -c retention.ms=259200000
+
+# Python environment (use this project's .venv, not conda base)
+conda deactivate                 # only if your prompt shows (base)
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Run it (leave the terminal open; Ctrl+C stops it cleanly and saves the cursor):
+
+```bash
+source .venv/bin/activate
+python ingestion/consumer.py
+```
+
+Every 60 seconds it logs a line like:
+
+```
+events/s=460 kept/s=48 kept=10.2% last_event_time=2026-12-07T15:26:08Z cursor=28254482274
+```
+
+- `kept` should hover around **10%** (the user sample)
+- `last_event_time` should be within a second or two of the current UTC time
+- After a restart, the log shows `resumed: cursor=N first seq=N (gap=0)`
+
+Check what has landed in Redpanda:
+
+```bash
+docker exec redpanda rpk topic describe bsky.events -p     # message counts per partition
+docker exec redpanda rpk topic consume bsky.events -n 2     # peek at 2 messages
+```
+
+The cursor is saved in `data/cursor.json` (gitignored). Delete it to start again from the live edge.
+
 Note: Grafana logs a warning about a missing `provisioning/dashboards` folder. That's expected until Phase 5 adds dashboards.
