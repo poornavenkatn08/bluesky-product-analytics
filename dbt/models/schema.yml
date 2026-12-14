@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: stg_events
+    description: One row per unique stream event with derived action type and app namespace.
+    columns:
+      - name: seq
+        description: Jetstream sequence number; unique per event.
+        data_tests: [unique, not_null]
+      - name: did
+        data_tests: [not_null]
+      - name: event_time
+        data_tests: [not_null]
+      - name: kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['commit', 'identity', 'account', 'sync']
+              config:
+                severity: warn      # a new event kind should alert, not block the build
+      - name: operation
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['create', 'update', 'delete', '']
+
+  - name: int_user_daily_activity
+    description: One row per account per UTC day with any event.
+    columns:
+      - name: activity_date
+        data_tests: [not_null]
+      - name: did
+        data_tests: [not_null]
+
+  - name: int_sessions
+    description: Bursts of public actions per account, split after a {{ var('session_gap_minutes') }}-minute gap and at UTC midnight.
+    columns:
+      - name: actions
+        data_tests: [not_null]
+
+  - name: int_daily_coverage
+    description: Share of each UTC day's minutes that received any event.
+    columns:
+      - name: activity_date
+        data_tests: [unique, not_null]
+
+  - name: fct_daily_engagement
+    description: DAU / WAU / MAU and stickiness per UTC day. Read is_complete_day and the window flags before comparing days.
+    columns:
+      - name: activity_date
+        data_tests: [unique, not_null]
+      - name: dau_sampled
+        data_tests: [not_null]
+
+  - name: fct_creator_concentration
+    description: Share of original posts made by the top 1% and 10% of posters, per UTC day.
+    columns:
+      - name: activity_date
+        data_tests: [unique, not_null]
+
+  - name: fct_ecosystem_share
+    description: Share of public actions by app namespace per UTC day.
+    columns:
+      - name: activity_date
+        data_tests: [not_null]
+      - name: app_namespace
+        data_tests: [not_null]
+
+  - name: ops_ingestion_health
+    description: Events and ingestion lag in 5-minute buckets, last 48 hours.

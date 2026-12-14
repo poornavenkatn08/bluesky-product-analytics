@@ -111,4 +111,45 @@ Duplicates are removed by background merges. For exact counts before a merge, ad
 
 Storage: about 110 bytes per event compressed, so ~0.45 GB/day at a 10% sample and ~19 GB over 6 weeks.
 
+## Phase 3: dbt models
+
+One-time: install dbt into the project's environment.
+
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Run (from the `dbt/` folder, with the passwords loaded):
+
+```bash
+cd dbt
+set -a; source ../.env; set +a
+dbt build                   # builds all models and runs all tests
+dbt source freshness        # warns if the newest event is >5 min old, errors at >30 min
+```
+
+`dbt build` should end with `ERROR=0`. Models are written to the `bluesky_dbt` database; raw data stays in `bluesky`.
+
+| Model | Grain | What it's for |
+|---|---|---|
+| `stg_events` (view) | event | Deduplicated events + action type + app namespace |
+| `int_user_daily_activity` | account × day | Counts of posts, replies, likes, reposts, follows |
+| `int_sessions` | session | Bursts of public actions (30-min gap, split at UTC midnight) |
+| `int_daily_coverage` | day | Share of minutes with data; flags incomplete days |
+| `fct_daily_engagement` | day | DAU / WAU / MAU, stickiness, sessions (Q2) |
+| `fct_creator_concentration` | day | Top 1% / 10% share of original posts (Q3) |
+| `fct_ecosystem_share` | day × app | Share of actions by app namespace (Q4) |
+| `ops_ingestion_health` (view) | 5 min | Events and lag, last 48 h |
+
+The `int_*` models and `fct_ecosystem_share` are incremental: each run rebuilds only the last 2 days. To rebuild everything from scratch: `dbt build --full-refresh`.
+
+Reading the numbers: `*_sampled` counts are the ~10% sample; `*_estimated` multiplies by 10. Only compare days where `is_complete_day = 1`. WAU needs `has_full_7d_window = 1`, and stickiness is NULL until 28 complete days exist.
+
+Quick look (http://localhost:8123/play):
+
+```sql
+SELECT * FROM bluesky_dbt.fct_daily_engagement ORDER BY activity_date DESC LIMIT 7;
+```
+
 Note: Grafana logs a warning about a missing `provisioning/dashboards` folder. That's expected until Phase 5 adds dashboards.

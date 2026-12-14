@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: bluesky
+    schema: bluesky
+    description: Raw Jetstream events landed by the ClickHouse Kafka engine (Phase 2).
+    tables:
+      - name: raw_events
+        description: One row per stream event (seq). Duplicates collapse on merge; read with FINAL.
+        config:
+          loaded_at_field: event_time
+          freshness:
+            warn_after: {count: 5, period: minute}
+            error_after: {count: 30, period: minute}

@@ -1,0 +1,22 @@
+name: bluesky
+version: "1.0.0"
+profile: bluesky
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+vars:
+  sample_rate: 10            # consumer keeps 1 in 10 accounts; totals are estimated as sampled x 10
+  session_gap_minutes: 30    # a new session starts after 30 minutes without a public action
+  reprocess_days: 2          # incremental runs rebuild the last 2 days (late or duplicate events)
+
+models:
+  bluesky:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: incremental
+    marts:
+      +materialized: table
+    ops:
+      +materialized: view

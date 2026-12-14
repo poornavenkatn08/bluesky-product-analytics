@@ -1,0 +1,15 @@
+# Reads credentials from your shell, never from this file.
+# Before running dbt:  set -a; source ../.env; set +a
+bluesky:
+  target: dev
+  outputs:
+    dev:
+      type: clickhouse
+      driver: http
+      host: localhost
+      port: 8123
+      user: "{{ env_var('CLICKHOUSE_USER') }}"
+      password: "{{ env_var('CLICKHOUSE_PASSWORD') }}"
+      schema: bluesky_dbt     # ClickHouse database for all dbt models (raw data stays in `bluesky`)
+      secure: false
+      threads: 2

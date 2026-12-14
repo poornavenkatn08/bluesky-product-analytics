@@ -1,2 +1,4 @@
 websockets==17.4
 confluent-kafka==2.16.2
+dbt-core==1.12.8
+dbt-clickhouse==1.10.4
