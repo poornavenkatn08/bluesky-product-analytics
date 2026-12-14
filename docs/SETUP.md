@@ -1,4 +1,4 @@
-# Setup (Phase 0)
+# Setup
 
 Requires Docker Desktop on your Mac (free for personal use).
 
@@ -82,5 +82,33 @@ docker exec redpanda rpk topic consume bsky.events -n 2     # peek at 2 messages
 ```
 
 The cursor is saved in `data/cursor.json` (gitignored). Delete it to start again from the live edge.
+
+## Phase 2: load into ClickHouse
+
+One-time: create the tables. Safe to re-run; every statement uses `IF NOT EXISTS`.
+
+```bash
+set -a; source .env; set +a
+docker exec -i clickhouse clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery < clickhouse/001_raw_events.sql
+```
+
+From then on, ClickHouse reads the topic continuously, including events already waiting in Redpanda. Nothing else to run.
+
+Check it (open http://localhost:8123/play, log in, and run):
+
+```sql
+-- Should keep growing; unique_seq ≈ rows (a few duplicates are normal)
+SELECT count() AS rows, uniqExact(seq) AS unique_seq, max(event_time) AS newest
+FROM bluesky.raw_events;
+
+-- Freshness: seconds from Bluesky's server time to a stored row (expect ~4–8 s)
+SELECT quantile(0.5)(dateDiff('millisecond', event_time, ingested_at)) / 1000 AS median_lag_s
+FROM bluesky.raw_events
+WHERE ingested_at > now() - INTERVAL 5 MINUTE;
+```
+
+Duplicates are removed by background merges. For exact counts before a merge, add `FINAL` (`FROM bluesky.raw_events FINAL`).
+
+Storage: about 110 bytes per event compressed, so ~0.45 GB/day at a 10% sample and ~19 GB over 6 weeks.
 
 Note: Grafana logs a warning about a missing `provisioning/dashboards` folder. That's expected until Phase 5 adds dashboards.

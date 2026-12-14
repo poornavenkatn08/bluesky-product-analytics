@@ -71,7 +71,7 @@ PLC enrichment job (hourly): creation dates for newly seen DIDs ──► ClickH
 | **Grafana** | Built for live dashboards, with an official ClickHouse plugin. Tableau Public can't show live data |
 | **Docker Compose** | One file runs the whole stack on your Mac or on a cloud VM |
 
-**Honest framing of "real-time":** the live tiles refresh within seconds. Modeled metrics (retention, stickiness) are refreshed every ~15 minutes, and that's normal for product analytics.
+**Honest framing of "real-time":** events reach ClickHouse within seconds (measured in Phase 2: median 4.1 s, max 7.7 s from Bluesky's server time to a stored row, set by ClickHouse's 7.5 s Kafka batch interval). Modeled metrics (retention, stickiness) are refreshed every ~15 minutes, and that's normal for product analytics.
 
 ---
 
