@@ -66,5 +66,18 @@ models:
       - name: app_namespace
         data_tests: [not_null]
 
+  - name: dim_accounts
+    description: One row per sampled account, with creation time when created inside the PLC window.
+    columns:
+      - name: did
+        data_tests: [unique, not_null]
+      - name: did_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['plc', 'web']
+              config:
+                severity: warn
+
   - name: ops_ingestion_health
     description: Events and ingestion lag in 5-minute buckets, last 48 hours.

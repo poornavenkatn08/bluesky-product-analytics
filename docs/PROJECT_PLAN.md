@@ -158,6 +158,7 @@ PLC enrichment job (hourly): creation dates for newly seen DIDs ──► ClickH
 - **Sampled totals** are estimates (×10).
 - **Gaps** in collection (outages, restarts beyond the replay window) are logged and excluded from affected metrics rather than filled in.
 - **Third-party source:** these are public events that Bluesky publishes. This is an outside view of the network, not Bluesky's internal analytics.
+- **New account IDs ≠ new users** (found in Phase 4): in mid-December 2026, most new did:plc IDs (~200k–375k/day vs ~24k/day on Dec 10) pointed to a single non-Bluesky server. The project counts an account as new only if it was created inside the PLC window **and** acts publicly in the sampled stream; IDs that never post, like, repost or follow never enter the metrics.
 
 ---
 

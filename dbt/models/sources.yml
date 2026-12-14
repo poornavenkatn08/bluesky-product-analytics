@@ -12,3 +12,7 @@ sources:
           freshness:
             warn_after: {count: 5, period: minute}
             error_after: {count: 30, period: minute}
+      - name: plc_genesis
+        description: >
+          did:plc accounts created since the PLC sync started (Phase 4), one row per DID.
+          Loaded by ingestion/plc_genesis.py; read with FINAL.

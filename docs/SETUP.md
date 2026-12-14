@@ -152,4 +152,31 @@ Quick look (http://localhost:8123/play):
 SELECT * FROM bluesky_dbt.fct_daily_engagement ORDER BY activity_date DESC LIMIT 7;
 ```
 
+## Phase 4: account creation dates
+
+One-time: create the table.
+
+```bash
+set -a; source .env; set +a
+docker exec -i clickhouse clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --multiquery < clickhouse/002_plc_genesis.sql
+```
+
+Sync (pages through the PLC directory's public export at ≤2 requests/sec and stores only account-creation rows):
+
+```bash
+python ingestion/plc_genesis.py --start 2026-12-14T00:00:00Z   # first run only: where the window starts
+python ingestion/plc_genesis.py                                # later runs: resume from data/plc_cursor.json
+```
+
+Each run catches up to now and exits. The export carries ~2M operations/day (~2,300 pages, ~1.7 GB of downloads), so catching up on one hour takes about a minute. Run it at least daily (Phase 5 schedules it).
+
+Verify:
+
+```bash
+python ingestion/plc_genesis.py --check 10     # expect "0 mismatches out of 20 checked"
+cd dbt && dbt build                            # dim_accounts + test that no account acts before it was created
+```
+
+`dim_accounts.is_new_in_window`: `true` = created after the window start (a new account), `false` = created before, `NULL` = not a did:plc account. Changing the window start means deleting `data/plc_cursor.json` and truncating `bluesky.plc_genesis` first.
+
 Note: Grafana logs a warning about a missing `provisioning/dashboards` folder. That's expected until Phase 5 adds dashboards.
