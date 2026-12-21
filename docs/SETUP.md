@@ -179,4 +179,35 @@ cd dbt && dbt build                            # dim_accounts + test that no acc
 
 `dim_accounts.is_new_in_window`: `true` = created after the window start (a new account), `false` = created before, `NULL` = not a did:plc account. Changing the window start means deleting `data/plc_cursor.json` and truncating `bluesky.plc_genesis` first.
 
-Note: Grafana logs a warning about a missing `provisioning/dashboards` folder. That's expected until Phase 5 adds dashboards.
+## Phase 5: dashboards and scheduling
+
+### Dashboards
+
+Grafana loads two dashboards from `grafana/dashboards/` on start (folder **Bluesky**). After adding them, restart Grafana once so it picks up the new folder mount:
+
+```bash
+docker compose up -d grafana
+```
+
+Open http://localhost:3000 → Dashboards → Bluesky:
+
+| Dashboard | Reads | Refresh | What to look for |
+|---|---|---|---|
+| **Live pipeline** | `bluesky.raw_events` | 10 s | "Seconds since last event" green (< 30 s); red at ≥ 120 s means collection stopped |
+| **Product metrics** | `bluesky_dbt` marts | 15 min | DAU appears after the first complete UTC day; WAU after 7; MAU and stickiness after 28 |
+
+Panels you edit in the UI are kept, but they're overwritten by the JSON files when Grafana restarts. To keep a change, export the dashboard JSON (Share → Export) into `grafana/dashboards/`.
+
+### Scheduler
+
+One process keeps the models fresh: the PLC sync every 60 min and `dbt build` + `dbt source freshness` every 15 min. It reads `.env` itself. Run it in its own Terminal tab, next to the stream reader:
+
+```bash
+cd ~/Documents/GitHub/bluesky-product-analytics
+source .venv/bin/activate
+caffeinate -i python ingestion/scheduler.py
+```
+
+Each job logs one line, e.g. `dbt build ok in 4s | Done. PASS=35 ... ERROR=0`. A failed job is logged with its error lines and retried at the next interval; the loop keeps going. Ctrl+C stops it within a second.
+
+So the full system is now three things: `docker compose up -d`, the stream reader tab, and the scheduler tab.

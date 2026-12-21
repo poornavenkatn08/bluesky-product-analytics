@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: bluesky
+    folder: Bluesky
+    type: file
+    allowUiUpdates: true          # you can tweak panels in the UI; export JSON to keep changes
+    options:
+      path: /var/lib/grafana/dashboards

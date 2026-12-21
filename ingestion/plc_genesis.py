@@ -79,20 +79,19 @@ def pds_host(op: dict) -> str:
     return urllib.parse.urlparse(endpoint).hostname or ""
 
 
-def default_start() -> str:
-    """Start of the earliest hour that has events in raw_events."""
-    first = clickhouse("SELECT toStartOfHour(min(event_time)) FROM bluesky.raw_events FORMAT TSV").strip()
-    if not first or first.startswith("1970"):
-        raise SystemExit("raw_events is empty; start the stream reader first or pass --start")
-    return first.replace(" ", "T") + "Z"
-
-
 def sync(start: str | None) -> None:
     if CURSOR_FILE.exists():
         after = json.loads(CURSOR_FILE.read_text())["after"]
-    else:
-        after = start or default_start()
+    elif start:
+        after = start
         log.info("first run: starting from %s", after)
+    else:
+        # No silent default: a wrong start time can mean hours of catch-up downloads.
+        raise SystemExit(
+            f"No saved position ({CURSOR_FILE}) and no --start given.\n"
+            "Run once with a start time, e.g.:\n"
+            "  python ingestion/plc_genesis.py --start 2026-12-20T23:00:00Z"
+        )
 
     pages = genesis_total = 0
     while True:
@@ -156,7 +155,7 @@ def check(n: int) -> None:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start", help="ISO time to start from on the first run (default: first hour of raw_events)")
+    ap.add_argument("--start", help="ISO time to start from; required on the first run (no saved position)")
     ap.add_argument("--check", type=int, metavar="N", help="spot-check N new and N older accounts")
     args = ap.parse_args()
     if args.check:
