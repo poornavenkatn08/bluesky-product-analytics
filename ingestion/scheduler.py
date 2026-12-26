@@ -19,8 +19,6 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DBT_EVERY_SECS = int(os.getenv("DBT_EVERY_MINUTES", "15")) * 60
-PLC_EVERY_SECS = int(os.getenv("PLC_EVERY_MINUTES", "60")) * 60
 DBT = str(Path(sys.executable).with_name("dbt"))  # the dbt installed in this same .venv
 
 log = logging.getLogger("scheduler")
@@ -65,6 +63,9 @@ def run(name: str, cmd: list[str], cwd: Path, timeout_secs: int) -> bool:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     load_env()
+    # Read the intervals only after .env is loaded, so settings there take effect.
+    dbt_every_secs = int(os.getenv("DBT_EVERY_MINUTES", "15")) * 60
+    plc_every_secs = int(os.getenv("PLC_EVERY_MINUTES", "60")) * 60
     os.environ.setdefault("DBT_USE_COLORS", "false")  # keep colour codes out of the log
     # dbt's anonymous usage stats make a network call on every run; on some networks it stalls.
     os.environ.setdefault("DBT_SEND_ANONYMOUS_USAGE_STATS", "false")
@@ -81,16 +82,16 @@ def main() -> None:
 
     next_plc = next_dbt = 0.0
     log.info("scheduler started: dbt every %d min, PLC sync every %d min",
-             DBT_EVERY_SECS // 60, PLC_EVERY_SECS // 60)
+             dbt_every_secs // 60, plc_every_secs // 60)
     while not stopping:
         now = time.monotonic()
         if now >= next_plc:
             run("plc sync", [sys.executable, "ingestion/plc_genesis.py"], ROOT, timeout_secs=50 * 60)
-            next_plc = now + PLC_EVERY_SECS
+            next_plc = now + plc_every_secs
         if not stopping and now >= next_dbt:
             run("dbt build", [DBT, "build"], ROOT / "dbt", timeout_secs=10 * 60)
             run("freshness", [DBT, "source", "freshness"], ROOT / "dbt", timeout_secs=5 * 60)
-            next_dbt = now + DBT_EVERY_SECS
+            next_dbt = now + dbt_every_secs
         for _ in range(30):  # sleep in short steps so Ctrl+C is quick
             if stopping:
                 break

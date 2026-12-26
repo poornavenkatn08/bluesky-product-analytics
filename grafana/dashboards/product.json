@@ -50,10 +50,11 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "spanNulls": false,
-            "showPoints": "auto",
+            "showPoints": "always",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "pointSize": 7
           }
         },
         "overrides": []
@@ -106,10 +107,11 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "spanNulls": false,
-            "showPoints": "auto",
+            "showPoints": "always",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "pointSize": 7
           }
         },
         "overrides": []
@@ -160,10 +162,11 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "spanNulls": false,
-            "showPoints": "auto",
+            "showPoints": "always",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "pointSize": 7
           }
         },
         "overrides": []
@@ -216,10 +219,11 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "spanNulls": false,
-            "showPoints": "auto",
+            "showPoints": "always",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "pointSize": 7
           }
         },
         "overrides": []
@@ -272,10 +276,11 @@
             "lineWidth": 2,
             "fillOpacity": 10,
             "spanNulls": false,
-            "showPoints": "auto",
+            "showPoints": "always",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "pointSize": 7
           }
         },
         "overrides": []
@@ -363,10 +368,11 @@
             "lineWidth": 2,
             "fillOpacity": 80,
             "spanNulls": false,
-            "showPoints": "auto",
+            "showPoints": "always",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "pointSize": 7
           }
         },
         "overrides": []
@@ -419,10 +425,11 @@
             "lineWidth": 2,
             "fillOpacity": 80,
             "spanNulls": false,
-            "showPoints": "auto",
+            "showPoints": "always",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "pointSize": 7
           }
         },
         "overrides": []

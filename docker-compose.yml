@@ -10,6 +10,7 @@ services:
       - start
       - --mode=dev-container
       - --smp=1
+      - --memory=1G     # Redpanda's own memory budget (it plans around this, not the host's RAM)
       - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
       - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
     ports:
@@ -22,6 +23,9 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    # Laptop limits: keep the stack from slowing down the Mac.
+    mem_limit: 1536m
+    cpus: 1.0
 
   clickhouse:
     image: clickhouse/clickhouse-server:26.3
@@ -44,6 +48,8 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    mem_limit: 3g      # ClickHouse sizes its caches and query memory to this limit
+    cpus: 1.5
 
   grafana:
     image: grafana/grafana:13.2.7
@@ -65,6 +71,8 @@ services:
       clickhouse:
         condition: service_healthy
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
 
 volumes:
   redpanda_data:
