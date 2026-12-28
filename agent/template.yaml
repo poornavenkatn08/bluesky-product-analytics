@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Daily data-quality checks for bluesky-product-analytics
+
+Parameters:
+  Bucket:
+    Type: String
+
+Resources:
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: read-totals-write-verdicts
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:aws:s3:::${Bucket}/daily/*
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:aws:s3:::${Bucket}/verdicts/*
+
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: bluesky-daily-check
+      Runtime: python3.13
+      Handler: daily_check.handler
+      Code: .
+      Role: !GetAtt Role.Arn
+      Timeout: 30
+      Environment:
+        Variables: {BUCKET: !Ref Bucket}
+
+  Schedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: 2 AM UTC, 30 minutes after the Mac uploads
+      ScheduleExpression: cron(0 2 * * ? *)
+      Targets:
+        - {Id: daily-check, Arn: !GetAtt Function.Arn}
+
+  AllowSchedule:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Schedule.Arn

@@ -1,7 +1,7 @@
 """Export daily totals (no post content, no account IDs) for finished UTC days.
 
 Run from the repo root with .env loaded:  python agent/export_daily.py
-Writes data/agent/daily.json. Only reads from ClickHouse.
+Writes data/agent/daily.json and data/agent/hourly.json. Only reads from ClickHouse.
 """
 import json
 import os
@@ -9,9 +9,9 @@ import subprocess
 from pathlib import Path
 
 WINDOW_START = "2026-12-26"  # first full day of the official collection run
-OUT = Path("data/agent/daily.json")
+OUT = Path("data/agent")
 
-SQL = f"""
+DAILY_SQL = f"""
 SELECT
     toString(c.activity_date) AS day,
     c.minutes_with_data AS minutes_with_data,
@@ -40,19 +40,38 @@ FORMAT JSONEachRow
 """
 
 
-def main():
+# Last 8 finished days, so the agent can see when in the day a change started
+HOURLY_SQL = f"""
+SELECT toString(event_date) AS day, toHour(event_time) AS hour,
+       ifNull(toString(action_type), 'none') AS action, count() AS events
+FROM bluesky_dbt.stg_events
+WHERE event_date >= greatest(toDate('{WINDOW_START}'), toDate(now('UTC')) - 8)
+  AND event_date < toDate(now('UTC'))
+GROUP BY day, hour, action
+ORDER BY day, hour, action
+SETTINGS output_format_json_quote_64bit_integers = 0
+FORMAT JSONEachRow
+"""
+
+
+def query(sql):
     result = subprocess.run(
         ["docker", "exec", "clickhouse", "clickhouse-client",
          "--user", os.environ["CLICKHOUSE_USER"],
-         "--password", os.environ["CLICKHOUSE_PASSWORD"], "-q", SQL],
+         "--password", os.environ["CLICKHOUSE_PASSWORD"], "-q", sql],
         capture_output=True, text=True,
     )
     if result.returncode != 0:
         raise SystemExit(result.stderr)  # not check=True: its error would print the password
-    days = [json.loads(line) for line in result.stdout.splitlines()]
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(days, indent=2))
-    print(f"Wrote {len(days)} finished day(s) to {OUT}")
+    return [json.loads(line) for line in result.stdout.splitlines()]
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    daily, hourly = query(DAILY_SQL), query(HOURLY_SQL)
+    (OUT / "daily.json").write_text(json.dumps(daily, indent=2))
+    (OUT / "hourly.json").write_text(json.dumps(hourly))
+    print(f"Wrote {len(daily)} finished day(s) and {len(hourly)} hourly rows to {OUT}")
 
 
 if __name__ == "__main__":
